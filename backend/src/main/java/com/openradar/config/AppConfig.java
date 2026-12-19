@@ -1,6 +1,5 @@
 package com.openradar.config;
 
-import com.openradar.common.TimeUtil;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -22,6 +21,7 @@ public class AppConfig {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(java.time.Duration.ofMillis(github.getConnectTimeoutMs()))
                 .followRedirects(HttpClient.Redirect.NORMAL)
+                .version(HttpClient.Version.HTTP_1_1)
                 .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(java.time.Duration.ofMillis(github.getReadTimeoutMs()));
