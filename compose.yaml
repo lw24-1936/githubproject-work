@@ -1,0 +1,83 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-github_radar}
+      TZ: UTC
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${MYSQL_EXPOSE_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:${REDIS_EXPOSE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-github_radar}
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_API_VERSION: ${GITHUB_API_VERSION:-2026-03-10}
+      GITHUB_WEB_PROXY: ${GITHUB_WEB_PROXY:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      RADAR_ENCRYPTION_KEY: ${RADAR_ENCRYPTION_KEY}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Shanghai}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost}
+      COLLECTOR_SCHEDULING_ENABLED: ${COLLECTOR_SCHEDULING_ENABLED:-false}
+      DAILY_DIGEST_ENABLED: ${DAILY_DIGEST_ENABLED:-true}
+      DAILY_DIGEST_CRON: ${DAILY_DIGEST_CRON:-0 15 0 * * *}
+      DAILY_DIGEST_TOP_N: ${DAILY_DIGEST_TOP_N:-10}
+      DAILY_DIGEST_WEBHOOK_URL: ${DAILY_DIGEST_WEBHOOK_URL:-}
+      DAILY_DIGEST_WEBHOOK_SECRET: ${DAILY_DIGEST_WEBHOOK_SECRET:-}
+      DAILY_DIGEST_WEBHOOK_TIMEOUT_MS: ${DAILY_DIGEST_WEBHOOK_TIMEOUT_MS:-10000}
+      SERVER_PORT: 8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_EXPOSE_PORT:-8080}:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_EXPOSE_PORT:-80}:80"
+
+volumes:
+  mysql_data:
+  redis_data:
+

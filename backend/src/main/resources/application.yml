@@ -1,0 +1,107 @@
+spring:
+  application:
+    name: openradar
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:github_radar}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 12
+      minimum-idle: 2
+      connection-timeout: 10000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 1200ms
+      connect-timeout: 1200ms
+  jackson:
+    time-zone: UTC
+    default-property-inclusion: non_null
+  task:
+    execution:
+      pool:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 100
+      thread-name-prefix: radar-task-
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+server:
+  port: ${SERVER_PORT:8080}
+  compression:
+    enabled: true
+  error:
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  timezone: ${APP_TIMEZONE:Asia/Shanghai}
+  public-web-url: ${PUBLIC_WEB_URL:http://localhost:5173}
+  admin-token: ${ADMIN_TOKEN:}
+  encryption-key: ${RADAR_ENCRYPTION_KEY:}
+  daily-digest:
+    enabled: ${DAILY_DIGEST_ENABLED:true}
+    cron: ${DAILY_DIGEST_CRON:0 15 0 * * *}
+    top-n: ${DAILY_DIGEST_TOP_N:10}
+    webhook-url: ${DAILY_DIGEST_WEBHOOK_URL:}
+    webhook-secret: ${DAILY_DIGEST_WEBHOOK_SECRET:}
+    webhook-timeout-ms: ${DAILY_DIGEST_WEBHOOK_TIMEOUT_MS:10000}
+  github:
+    base-url: https://api.github.com
+    web-url: https://github.com
+    token: ${GITHUB_TOKEN:}
+    api-version: ${GITHUB_API_VERSION:2026-03-10}
+    web-proxy: ${GITHUB_WEB_PROXY:}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 15000
+    max-response-bytes: 5242880
+  collector:
+    scheduling-enabled: ${COLLECTOR_SCHEDULING_ENABLED:false}
+    search-requests-per-minute: 30
+    core-requests-per-hour: 5000
+    search-interval-ms: 2100
+    default-min-stars: 100
+    new-repo-min-stars: 10
+    trending-languages:
+      - ""
+    ranking-retention-days: 30
+    stale-after-minutes: 360
+
+logging:
+  level:
+    root: INFO
+    com.openradar: INFO
+    org.flywaydb: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} - %msg%n"
+

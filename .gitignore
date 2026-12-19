@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Java
+backend/target/
+backend/.classpath
+backend/.project
+backend/.settings/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime
+logs/
+.data/
+playwright-report/
+test-results/
+
