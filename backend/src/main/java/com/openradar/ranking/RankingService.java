@@ -91,6 +91,69 @@ public class RankingService {
         return new PageResult<>(enriched, safePage, safeSize, total == null ? 0 : total);
     }
 
+    /**
+     * Lightweight lookup for the dashboard. It never counts or joins the full
+     * ranking set and reads at most {@code limit} rows from one immutable batch.
+     */
+    public List<RankingItem> top(RankingType type, String requestedPeriod, int limit) {
+        String period = type.period(requestedPeriod);
+        LocalDateTime calculatedAt = latestCalculatedAt(type, period);
+        if (calculatedAt == null) return List.of();
+        int safeLimit = Math.min(100, Math.max(1, limit));
+        String sql = """
+                SELECT s.rank_position, s.metric_value, s.metric_label, s.data_coverage,
+                       s.calculated_at, r.id, r.github_repo_id, r.full_name, r.description,
+                       r.html_url, r.primary_language, r.stars_count, r.forks_count,
+                       r.github_created_at, r.github_updated_at, c.category_key, c.category_name,
+                       COALESCE((SELECT GROUP_CONCAT(t.topic ORDER BY t.topic SEPARATOR ',')
+                                 FROM gh_repo_topic t WHERE t.repository_id=r.id), '') topics
+                FROM gh_ranking_snapshot s
+                JOIN gh_repository r ON r.id=s.repository_id AND r.data_status='ACTIVE'
+                LEFT JOIN gh_repo_category rc ON rc.repository_id=r.id
+                LEFT JOIN gh_category c ON c.id=rc.category_id
+                WHERE s.ranking_type=? AND s.period_key=? AND s.calculated_at=?
+                ORDER BY s.rank_position
+                LIMIT ?
+                """;
+        List<RankingItem> list = jdbc.query(sql, (rs, row) -> {
+            long repoId = rs.getLong("id");
+            RepositoryView repo = new RepositoryView(repoId, rs.getLong("github_repo_id"),
+                    rs.getString("full_name"), rs.getString("description"), rs.getString("html_url"),
+                    rs.getString("primary_language"), rs.getLong("stars_count"), rs.getLong("forks_count"),
+                    split(rs.getString("topics")), iso(rs.getObject("github_created_at", LocalDateTime.class)),
+                    iso(rs.getObject("github_updated_at", LocalDateTime.class)),
+                    rs.getString("category_key"), rs.getString("category_name"));
+            MetricView metric = new MetricView(rs.getLong("metric_value"), rs.getString("metric_label"));
+            return new RankingItem(rs.getInt("rank_position"), repo, metric, List.of(),
+                    type.source(), rs.getString("data_coverage"),
+                    iso(rs.getObject("calculated_at", LocalDateTime.class)));
+        }, type.name(), period, calculatedAt, safeLimit);
+        Map<Long, List<TrendPoint>> trends = trends(list.stream().map(i -> i.repository().id()).toList());
+        return list.stream().map(item -> new RankingItem(
+                item.rank(), item.repository(), item.metric(),
+                trends.getOrDefault(item.repository().id(), List.of()),
+                item.dataSource(), item.dataCoverage(), item.updatedAt())).toList();
+    }
+
+    public long countLatest(RankingType type, String requestedPeriod) {
+        String period = type.period(requestedPeriod);
+        LocalDateTime calculatedAt = latestCalculatedAt(type, period);
+        if (calculatedAt == null) return 0;
+        Long value = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM gh_ranking_snapshot
+                WHERE ranking_type=? AND period_key=? AND calculated_at=?
+                """, Long.class, type.name(), period, calculatedAt);
+        return value == null ? 0 : value;
+    }
+
+    private LocalDateTime latestCalculatedAt(RankingType type, String period) {
+        List<LocalDateTime> values = jdbc.query("""
+                SELECT MAX(calculated_at) FROM gh_ranking_snapshot
+                WHERE ranking_type=? AND period_key=?
+                """, (rs, row) -> rs.getObject(1, LocalDateTime.class), type.name(), period);
+        return values.isEmpty() ? null : values.get(0);
+    }
+
     public List<String> availableLanguages() {
         return jdbc.queryForList("""
                 SELECT DISTINCT primary_language FROM gh_repository

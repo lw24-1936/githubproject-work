@@ -94,7 +94,7 @@ app:
     new-repo-min-stars: 10
     trending-languages:
       - ""
-    ranking-retention-days: 30
+    ranking-retention-days: ${RANKING_RETENTION_DAYS:3}
     stale-after-minutes: 360
 
 logging:

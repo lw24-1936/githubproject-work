@@ -1,6 +1,5 @@
 package com.openradar.dashboard;
 
-import com.openradar.common.PageResult;
 import com.openradar.config.RadarProperties;
 import com.openradar.ranking.RankingService;
 import com.openradar.ranking.RankingType;
@@ -32,14 +31,15 @@ public class DashboardService {
         Map<String, Object> result = new LinkedHashMap<>();
         List<Map<String, Object>> rankingCards = new ArrayList<>();
         for (RankingType type : RankingType.values()) {
-            PageResult<RankingService.RankingItem> page = rankings.list(type, null, null, null, null, 1, 1);
+            String period = type.defaultPeriod();
+            List<RankingService.RankingItem> top = rankings.top(type, period, 1);
             Map<String, Object> card = new LinkedHashMap<>();
             card.put("type", type.path());
             card.put("title", type.title());
             card.put("description", type.description());
             card.put("source", type.source());
-            card.put("top", page.list().isEmpty() ? null : page.list().get(0));
-            card.put("total", page.total());
+            card.put("top", top.isEmpty() ? null : top.get(0));
+            card.put("total", rankings.countLatest(type, period));
             rankingCards.add(card);
         }
         result.put("rankings", rankingCards);
@@ -47,12 +47,12 @@ public class DashboardService {
         result.put("categoryCount", count("SELECT COUNT(*) FROM gh_category WHERE enabled=1"));
         result.put("historyCoveredRepositories",
                 count("SELECT COUNT(DISTINCT repository_id) FROM gh_star_history_day WHERE coverage_status='COMPLETE'"));
-        PageResult<RankingService.RankingItem> curated = rankings.list(
-                RankingType.TRENDING_WEEKLY, "7D", null, null, null, 1, 8);
-        if (curated.list().isEmpty()) {
-            curated = rankings.list(RankingType.STAR_GROWTH, "7D", null, null, null, 1, 8);
+        List<RankingService.RankingItem> curated =
+                rankings.top(RankingType.TRENDING_WEEKLY, "7D", 8);
+        if (curated.isEmpty()) {
+            curated = rankings.top(RankingType.STAR_GROWTH, "7D", 8);
         }
-        result.put("curated", curated.list());
+        result.put("curated", curated);
         result.put("generatedAt", LocalDateTime.now(ZoneOffset.UTC).atOffset(ZoneOffset.UTC)
                 .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
         return result;
